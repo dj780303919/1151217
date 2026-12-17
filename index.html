@@ -339,9 +339,23 @@
 
     .recipient {
       color: #ec6687;
-      font-size: 26px;
+      font-size: 38px;
       margin: 8px 0 10px;
       overflow-wrap: anywhere;
+    }
+
+    .sender-name {
+      color: #77627a;
+      font-size: 16px;
+    }
+
+    .sender-name:after {
+      content: "祝賀";
+      display: block;
+      margin-top: 2px;
+      color: #9a879d;
+      font-size: 13px;
+      font-weight: 700;
     }
 
     .wish {
@@ -470,7 +484,7 @@
       .scene { height: 390px; }
       .card { height: 330px; }
       .inside-content { padding: 20px 18px; }
-      .recipient { font-size: 21px; }
+      .recipient { font-size: 30px; }
       .wish { font-size: 13px; }
       .cake { transform: scale(.85); }
       .cover-front h2 { font-size: 27px; }
@@ -521,7 +535,7 @@
       </section>
 
       <button class="open-btn" id="openBtn" type="button">打開生日卡片</button>
-      <button class="open-btn download-btn" id="downloadBtn" type="button">下載生日卡片圖片</button>
+      <button class="open-btn download-btn" id="downloadBtn" type="button">下載生日卡片 GIF</button>
       <p class="hint">也可以直接點擊卡片開關</p>
       <p class="status" id="status" role="status"></p>
     </section>
@@ -626,10 +640,21 @@
     };
 
     function generateAcrostic(recipient) {
-      const chars = Array.from(recipient.replace(/\s/g, "").slice(0, 4));
-      if (!chars.length) chars.push("壽");
-      const endings = ["願你被世界溫柔以待", "生涯一路都很閃亮", "快樂常伴不缺席", "樂在每個平凡時刻"];
-      return chars.map((char, index) => `${char}${endings[index] || "願好事如約而至"}`).join("\n");
+      let name = recipient.replace(/\s/g, "").replace(/^親愛的/, "").replace(/(朋友|壽星)$/, (match, label) => label === "朋友" ? "" : label);
+      if (!name || name === "親愛") name = "壽星";
+      let chars = Array.from(name).slice(0, 4);
+      if (chars.length === 1) chars = [chars[0], "生日快樂"[Math.floor(Math.random() * 4)]];
+
+      const lineBanks = [
+        ["歲月溫柔相伴，願你天天都有好心情", "生生不息的希望，照亮你的每一天", "日常裡藏著驚喜，願你都能剛好遇見", "樂意擁抱未知，新歲會更閃亮"],
+        ["願所有美好，都在不經意間找到你", "生日起點新鮮，繼續做熱愛的自己", "日子平安喜樂，笑容常伴左右", "快樂不用等待，從今天就開始"]
+      ];
+      const bank = lineBanks[Math.floor(Math.random() * lineBanks.length)];
+      const phraseFor = (char, index) => {
+        const phrases = bank.map((line) => line.replace(/^[\u4e00-\u9fff]/, ""));
+        return char + (phrases[index] || "願好運與你同行，歲歲都有溫暖");
+      };
+      return chars.map(phraseFor).join("\n");
     }
 
     function generateHumanWish(recipient, senderName) {
@@ -705,53 +730,155 @@
       });
     }
 
-    document.getElementById("downloadBtn").addEventListener("click", () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1400;
-      canvas.height = 900;
+    function gifPalette() {
+      const palette = [];
+      for (let i = 0; i < 256; i++) {
+        palette.push(
+          Math.round(((i >> 5) & 7) * 255 / 7),
+          Math.round(((i >> 2) & 7) * 255 / 7),
+          Math.round((i & 3) * 255 / 3)
+        );
+      }
+      return palette;
+    }
+
+    function lzwEncode(indices, minCodeSize) {
+      const clearCode = 1 << minCodeSize;
+      const endCode = clearCode + 1;
+      let nextCode = endCode + 1;
+      let codeSize = minCodeSize + 1;
+      const output = [];
+      let accumulator = 0;
+      let accumulatorBits = 0;
+
+      const emit = (code) => {
+        accumulator |= code << accumulatorBits;
+        accumulatorBits += codeSize;
+        while (accumulatorBits >= 8) {
+          output.push(accumulator & 255);
+          accumulator >>>= 8;
+          accumulatorBits -= 8;
+        }
+      };
+
+      const dictionary = new Map();
+      let prefix = indices[0];
+      emit(clearCode);
+      for (let i = 1; i < indices.length; i++) {
+        const symbol = indices[i];
+        const key = prefix + "," + symbol;
+        if (dictionary.has(key)) {
+          prefix = dictionary.get(key);
+        } else {
+          emit(prefix);
+          if (nextCode < 4096) {
+            dictionary.set(key, nextCode++);
+            if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+          } else {
+            codeSize = minCodeSize + 1;
+            emit(clearCode);
+            nextCode = endCode + 1;
+            dictionary.clear();
+          }
+          prefix = symbol;
+        }
+      }
+      emit(prefix);
+      emit(endCode);
+      if (accumulatorBits > 0) output.push(accumulator & 255);
+      return output;
+    }
+
+    function gifFrame(canvas) {
       const ctx = canvas.getContext("2d");
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const indices = new Uint8Array(canvas.width * canvas.height);
+      for (let i = 0, p = 0; i < indices.length; i++, p += 4) {
+        indices[i] = ((pixels[p] >> 5) << 5) | (((pixels[p + 1] >> 5) & 7) << 2) | (pixels[p + 2] >> 6);
+      }
+      return indices;
+    }
 
-      ctx.fillStyle = "#fff8ed";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#f5dce5";
-      ctx.fillRect(700, 0, 4, 900);
+    function makeGif(frames, width, height) {
+      const bytes = [];
+      const push = (...values) => bytes.push(...values);
+      const text = (value) => { for (const char of value) bytes.push(char.charCodeAt(0)); };
+      const word = (value) => push(value & 255, (value >> 8) & 255);
 
-      ctx.fillStyle = "#46364d";
-      ctx.textAlign = "center";
-      ctx.font = "bold 42px Microsoft JhengHei, sans-serif";
-      ctx.fillText(senderText.textContent || "祝福人", 350, 390);
-      ctx.font = "bold 54px Microsoft JhengHei, sans-serif";
-      ctx.fillStyle = "#ec6687";
-      ctx.fillText(recipientText.textContent || "親愛的朋友", 350, 470);
+      text("GIF89a");
+      word(width);
+      word(height);
+      push(0xf7, 0, 0);
+      push(...gifPalette());
+      text("\x21\xff\x0b");
+      text("NETSCAPE2.0");
+      push(3, 1, 0, 0, 0);
 
-      ctx.fillStyle = "#68556d";
-      ctx.font = "28px Microsoft JhengHei, sans-serif";
-      ctx.textAlign = "left";
-      drawWrappedText(ctx, wishInput.value || "生日快樂！", 100, 590, 500, 48);
+      frames.forEach((frame) => {
+        push(0x21, 0xf9, 4, 0x09);
+        word(12);
+        push(0, 0);
+        push(0x2c);
+        word(0); word(0); word(width); word(height); push(0);
+        push(8);
+        const encoded = lzwEncode(frame, 8);
+        for (let i = 0; i < encoded.length; i += 255) {
+          const block = encoded.slice(i, i + 255);
+          push(block.length, ...block);
+        }
+        push(0);
+      });
+      push(0x3b);
+      return new Blob([new Uint8Array(bytes)], { type: "image/gif" });
+    }
 
-      ctx.fillStyle = "#46364d";
-      ctx.font = "italic bold 62px Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Happy", 1050, 330);
-      ctx.fillText("Birthday", 1050, 410);
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      const width = 700;
+      const height = 450;
+      const canvases = [];
 
-      ctx.fillStyle = "#68556d";
-      ctx.font = "28px Microsoft JhengHei, sans-serif";
-      ctx.textAlign = "left";
-      drawWrappedText(ctx, wishInput.value || "生日快樂！", 790, 570, 500, 48);
+      for (let phase = 0; phase < 3; phase++) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff8ed";
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = "#f5dce5";
+        ctx.fillRect(width / 2 - 2, 0, 4, height);
 
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "生日卡片.png";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-        showStatus("生日卡片圖片已下載。");
-      }, "image/png");
+        ctx.fillStyle = "#46364d";
+        ctx.textAlign = "center";
+        ctx.font = "bold 22px Microsoft JhengHei, sans-serif";
+        ctx.fillText(senderText.textContent || "祝福人", width * 0.25, 190 + phase * 2);
+        ctx.font = "bold 13px Microsoft JhengHei, sans-serif";
+        ctx.fillStyle = "#9a879d";
+        ctx.fillText("祝賀", width * 0.25, 214 + phase * 2);
+        ctx.font = "bold 30px Microsoft JhengHei, sans-serif";
+        ctx.fillStyle = "#ec6687";
+        ctx.fillText(recipientText.textContent || "親愛的朋友", width * 0.25, 260);
+
+        ctx.fillStyle = "#46364d";
+        ctx.font = "italic bold 34px Georgia, serif";
+        ctx.fillText("Happy", width * 0.75, 170);
+        ctx.fillText("Birthday", width * 0.75, 210);
+        ctx.fillStyle = "#68556d";
+        ctx.font = "16px Microsoft JhengHei, sans-serif";
+        ctx.textAlign = "left";
+        drawWrappedText(ctx, wishInput.value || "生日快樂！", width * 0.53, 260, 280, 26);
+        canvases.push(gifFrame(canvas));
+      }
+
+      const blob = makeGif(canvases, width, height);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "生日卡片.gif";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showStatus("生日卡片 GIF 已下載。");
     });
     openBtn.addEventListener("click", () => toggleCard());
     card.addEventListener("click", () => toggleCard());
