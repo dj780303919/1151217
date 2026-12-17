@@ -66,7 +66,7 @@
       font-size: 14px;
     }
 
-    input {
+    input, textarea, select {
       width: 100%;
       border: 2px solid #eadfe8;
       border-radius: 14px;
@@ -78,7 +78,12 @@
       transition: .2s;
     }
 
-    input:focus {
+    textarea {
+      min-height: 78px;
+      resize: vertical;
+    }
+
+    input:focus, textarea:focus, select:focus {
       border-color: var(--pink);
       box-shadow: 0 0 0 4px rgba(255,111,145,.12);
     }
@@ -99,6 +104,58 @@
     }
 
     .open-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 28px rgba(255,111,145,.35); }
+
+    .assistant {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px dashed #d9cbd5;
+    }
+
+    .assistant h2 {
+      margin: 0 0 3px;
+      font-size: 18px;
+    }
+
+    .assistant-note {
+      margin: 0 0 12px;
+      color: #806f84;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .secondary-btn {
+      border: 1px solid #d9cbd5;
+      border-radius: 13px;
+      padding: 10px 8px;
+      cursor: pointer;
+      color: var(--ink);
+      background: white;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .secondary-btn:hover { border-color: var(--pink); }
+
+    .download-btn {
+      background: linear-gradient(135deg, #78c8db, #59afc7);
+      color: white;
+      border: 0;
+    }
+
+    .status {
+      min-height: 18px;
+      margin: 8px 0 0;
+      color: #64836d;
+      font-size: 12px;
+      text-align: center;
+    }
 
     .hint {
       margin: 14px 0 0;
@@ -249,6 +306,7 @@
       line-height: 1.7;
       color: #68556d;
       font-size: 15px;
+      white-space: pre-line;
     }
 
     .sender {
@@ -389,8 +447,32 @@
       <label for="recipient">要祝福的人</label>
       <input id="recipientInput" value="親愛的朋友" maxlength="18" autocomplete="off">
 
+      <section class="assistant" aria-label="祝福內容小幫手">
+        <h2>祝福內容小幫手</h2>
+        <p class="assistant-note">可使用內建範本自動生成，也可複製提示詞交給 AI。</p>
+
+        <label for="tone">祝福語氣</label>
+        <select id="tone">
+          <option value="warm">溫馨感人</option>
+          <option value="fun">幽默活潑</option>
+          <option value="short">簡短精煉</option>
+          <option value="formal">正式祝福</option>
+        </select>
+
+        <label for="wishInput">祝福內容（可自行修改）</label>
+        <textarea id="wishInput">願你的每一天都閃閃發光，
+幸福與健康常伴左右！</textarea>
+
+        <div class="button-row">
+          <button class="secondary-btn" id="generateBtn" type="button">產生祝福語</button>
+          <button class="secondary-btn" id="copyPromptBtn" type="button">複製 AI 提示詞</button>
+        </div>
+      </section>
+
       <button class="open-btn" id="openBtn" type="button">打開生日卡片</button>
+      <button class="open-btn download-btn" id="downloadBtn" type="button">下載生日卡片檔案</button>
       <p class="hint">也可以直接點擊卡片開關</p>
+      <p class="status" id="status" role="status"></p>
     </section>
 
     <section class="scene" aria-label="3D 生日卡片">
@@ -407,7 +489,8 @@
               <div class="cake-body"></div>
             </div>
             <h2 class="recipient" id="recipientText">親愛的朋友</h2>
-            <p class="wish">願你的每一天都閃閃發光，<br>幸福與健康常伴左右！</p>
+            <p class="wish" id="wishText">願你的每一天都閃閃發光，
+幸福與健康常伴左右！</p>
             <p class="sender">祝福你的人：<strong id="senderText">小明</strong></p>
           </div>
         </div>
@@ -430,6 +513,10 @@
     const recipientInput = document.getElementById("recipientInput");
     const senderText = document.getElementById("senderText");
     const recipientText = document.getElementById("recipientText");
+    const wishInput = document.getElementById("wishInput");
+    const wishText = document.getElementById("wishText");
+    const tone = document.getElementById("tone");
+    const status = document.getElementById("status");
 
     function toggleCard(forceOpen) {
       const shouldOpen = typeof forceOpen === "boolean"
@@ -444,8 +531,85 @@
       recipientText.textContent = recipientInput.value.trim() || "親愛的壽星";
     }
 
+    function showStatus(message) {
+      status.textContent = message;
+      window.clearTimeout(showStatus.timer);
+      showStatus.timer = window.setTimeout(() => { status.textContent = ""; }, 2600);
+    }
+
+    const wishTemplates = {
+      warm: [
+        "願你被溫柔以待，<br>每一天都充滿幸福與感動。",
+        "生日快樂！願所有美好如約而至，<br>健康、平安、笑容一直陪著你。",
+        "願新的一歲帶來更多勇氣與夢想，<br>你所期待的，都會慢慢實現。"
+      ],
+      fun: [
+        "生日快樂！又長大了一歲，<br>但可愛值完全沒有上限！",
+        "今天不許減肥，不許煩惱，<br>蛋糕、禮物、快樂一律不能少！",
+        "恭喜你又解鎖一歲新版本，<br>願今年 BUG 變少、好運全開！"
+      ],
+      short: [
+        "生日快樂！願你平安喜樂，萬事順心。",
+        "歲歲年年，願你常保笑容與健康。",
+        "新的一歲，繼續閃閃發光！"
+      ],
+      formal: [
+        "祝福您生日快樂，願新的一歲身體康健、事業順遂、家庭美滿。",
+        "敬祝生日快樂！願您的生活充滿喜悅，每一個願望都能順利實現。",
+        "恭賀您生日佳期，願未來的歲月平安幸福，萬事如意。"
+      ]
+    };
+
     sender.addEventListener("input", updateNames);
     recipientInput.addEventListener("input", updateNames);
+    wishInput.addEventListener("input", () => {
+      wishText.innerHTML = wishInput.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+    });
+    document.getElementById("generateBtn").addEventListener("click", () => {
+      const templates = wishTemplates[tone.value];
+      const content = templates[Math.floor(Math.random() * templates.length)].replace(/<br>/g, "\n");
+      wishInput.value = content;
+      wishText.innerHTML = content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+      showStatus("已產生祝福語，你也可以再修改。");
+    });
+    document.getElementById("copyPromptBtn").addEventListener("click", async () => {
+      const recipient = recipientInput.value.trim() || "壽星";
+      const senderName = sender.value.trim() || "祝福人";
+      const prompt = `請為「${recipient}」產生一段生日卡片祝福語。語氣：${tone.options[tone.selectedIndex].text}。祝福人是「${senderName}」。請提供 3 個版本，每個約 30–60 字，溫暖自然，適合放進生日卡片，不要過度誇張，並可加入健康、夢想、幸福或感謝等元素。`;
+      try {
+        await navigator.clipboard.writeText(prompt);
+        showStatus("AI 提示詞已複製。");
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = prompt;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+        showStatus("AI 提示詞已複製。");
+      }
+    });
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      const snapshot = document.documentElement.cloneNode(true);
+      const clonedControls = snapshot.querySelector(".controls");
+      clonedControls.style.display = "none";
+      snapshot.querySelector(".page").style.gridTemplateColumns = "1fr";
+      snapshot.querySelector("#recipientText").textContent = recipientText.textContent;
+      snapshot.querySelector("#senderText").textContent = senderText.textContent;
+      snapshot.querySelector("#wishText").innerHTML = wishText.innerHTML;
+      snapshot.querySelector("#recipientInput").setAttribute("value", recipientInput.value);
+      snapshot.querySelector("#sender").setAttribute("value", sender.value);
+      const blob = new Blob(["<!doctype html>\n", snapshot.outerHTML], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "生日卡片.html";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showStatus("生日卡片檔案已下載。");
+    });
     openBtn.addEventListener("click", () => toggleCard());
     card.addEventListener("click", () => toggleCard());
     card.addEventListener("keydown", (event) => {
