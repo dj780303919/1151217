@@ -279,9 +279,33 @@
       border-radius: 0 22px 22px 0;
       z-index: 0;
       box-shadow: 12px 18px 35px rgba(69,53,74,.18);
+      overflow: hidden;
     }
 
     .card.open .inside-right { z-index: 2; }
+
+    .inside-right-content {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 26px;
+    }
+
+    .page-label {
+      margin: 0 0 12px;
+      color: #b39eae;
+      font-size: 11px;
+      letter-spacing: 3px;
+    }
+
+    .from-to {
+      margin: 4px 0;
+      color: #77627a;
+      font-size: 14px;
+    }
 
     .inside-content {
       height: 100%;
@@ -483,18 +507,27 @@
       <div class="card" id="card" role="button" tabindex="0" aria-label="開關生日卡片">
         <div class="inside">
           <div class="inside-content">
+            <p class="page-label">第一頁</p>
+            <p class="from-to">祝賀人：<strong id="senderText">小明</strong></p>
+            <h2 class="recipient" id="recipientText">親愛的朋友</h2>
+            <p class="from-to">被祝賀人</p>
+            <p class="wish" id="wishTextLeft">願你的每一天都閃閃發光，
+幸福與健康常伴左右！</p>
+          </div>
+        </div>
+        <div class="inside-right">
+          <div class="inside-right-content">
             <div class="cake" aria-hidden="true">
               <div class="candle"><div class="flame"></div></div>
               <div class="cake-top"></div>
               <div class="cake-body"></div>
             </div>
-            <h2 class="recipient" id="recipientText">親愛的朋友</h2>
-            <p class="wish" id="wishText">願你的每一天都閃閃發光，
+            <p class="page-label">第二頁祝福</p>
+            <p class="wish" id="wishTextRight">願你的每一天都閃閃發光，
 幸福與健康常伴左右！</p>
-            <p class="sender">祝福你的人：<strong id="senderText">小明</strong></p>
+            <p class="sender">祝福你的人：<strong id="senderTextRight">小明</strong></p>
           </div>
         </div>
-        <div class="inside-right" aria-hidden="true"></div>
         <div class="cover">
           <div class="cover-front">
             <h2>Happy<br>Birthday</h2>
@@ -512,9 +545,11 @@
     const sender = document.getElementById("sender");
     const recipientInput = document.getElementById("recipientInput");
     const senderText = document.getElementById("senderText");
+    const senderTextRight = document.getElementById("senderTextRight");
     const recipientText = document.getElementById("recipientText");
     const wishInput = document.getElementById("wishInput");
-    const wishText = document.getElementById("wishText");
+    const wishTextLeft = document.getElementById("wishTextLeft");
+    const wishTextRight = document.getElementById("wishTextRight");
     const tone = document.getElementById("tone");
     const status = document.getElementById("status");
 
@@ -528,6 +563,7 @@
 
     function updateNames() {
       senderText.textContent = sender.value.trim() || "祝福人";
+      senderTextRight.textContent = sender.value.trim() || "祝福人";
       recipientText.textContent = recipientInput.value.trim() || "親愛的壽星";
     }
 
@@ -563,13 +599,17 @@
     sender.addEventListener("input", updateNames);
     recipientInput.addEventListener("input", updateNames);
     wishInput.addEventListener("input", () => {
-      wishText.innerHTML = wishInput.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+      const formattedWish = wishInput.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      wishTextLeft.innerHTML = formattedWish.replace(/\n/g, "<br>");
+      wishTextRight.innerHTML = formattedWish.replace(/\n/g, "<br>");
     });
     document.getElementById("generateBtn").addEventListener("click", () => {
       const templates = wishTemplates[tone.value];
       const content = templates[Math.floor(Math.random() * templates.length)].replace(/<br>/g, "\n");
       wishInput.value = content;
-      wishText.innerHTML = content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+      const formattedWish = content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      wishTextLeft.innerHTML = formattedWish.replace(/\n/g, "<br>");
+      wishTextRight.innerHTML = formattedWish.replace(/\n/g, "<br>");
       showStatus("已產生祝福語，你也可以再修改。");
     });
     document.getElementById("copyPromptBtn").addEventListener("click", async () => {
@@ -596,7 +636,9 @@
       snapshot.querySelector(".page").style.gridTemplateColumns = "1fr";
       snapshot.querySelector("#recipientText").textContent = recipientText.textContent;
       snapshot.querySelector("#senderText").textContent = senderText.textContent;
-      snapshot.querySelector("#wishText").innerHTML = wishText.innerHTML;
+      snapshot.querySelector("#senderTextRight").textContent = senderTextRight.textContent;
+      snapshot.querySelector("#wishTextLeft").innerHTML = wishTextLeft.innerHTML;
+      snapshot.querySelector("#wishTextRight").innerHTML = wishTextRight.innerHTML;
       snapshot.querySelector("#recipientInput").setAttribute("value", recipientInput.value);
       snapshot.querySelector("#sender").setAttribute("value", sender.value);
       const blob = new Blob(["<!doctype html>\n", snapshot.outerHTML], { type: "text/html;charset=utf-8" });
