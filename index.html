@@ -1,1 +1,471 @@
-hello world
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D 生日卡片</title>
+  <style>
+    :root {
+      --pink: #ff6f91;
+      --coral: #ff9671;
+      --cream: #fff8ed;
+      --ink: #46364d;
+      --gold: #ffd166;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255,255,255,.95) 0 2px, transparent 3px),
+        radial-gradient(circle at 82% 12%, rgba(255,255,255,.8) 0 3px, transparent 4px),
+        linear-gradient(145deg, #ffd6e0 0%, #ffe9cd 48%, #d9f2ff 100%);
+      background-size: 38px 38px, 54px 54px, auto;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(250px, 340px) minmax(340px, 620px);
+      align-items: center;
+      justify-content: center;
+      gap: clamp(24px, 5vw, 70px);
+      padding: 40px 24px;
+    }
+
+    .controls {
+      background: rgba(255, 255, 255, .72);
+      border: 1px solid rgba(255,255,255,.9);
+      border-radius: 28px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(101, 67, 99, .18);
+      backdrop-filter: blur(14px);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      letter-spacing: 2px;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: #806f84;
+      font-size: 14px;
+    }
+
+    label {
+      display: block;
+      margin: 16px 0 7px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      border: 2px solid #eadfe8;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      color: var(--ink);
+      background: rgba(255,255,255,.88);
+      outline: none;
+      transition: .2s;
+    }
+
+    input:focus {
+      border-color: var(--pink);
+      box-shadow: 0 0 0 4px rgba(255,111,145,.12);
+    }
+
+    .open-btn {
+      width: 100%;
+      margin-top: 22px;
+      border: 0;
+      border-radius: 16px;
+      padding: 13px 18px;
+      cursor: pointer;
+      color: white;
+      font: inherit;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--pink), #ff8ba7);
+      box-shadow: 0 12px 24px rgba(255,111,145,.28);
+      transition: transform .2s, box-shadow .2s;
+    }
+
+    .open-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 28px rgba(255,111,145,.35); }
+
+    .hint {
+      margin: 14px 0 0;
+      text-align: center;
+      color: #9a879d;
+      font-size: 12px;
+    }
+
+    .scene {
+      height: 560px;
+      perspective: 1400px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .card {
+      width: min(520px, 88vw);
+      height: 420px;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(4deg) rotateY(-8deg);
+      transition: transform .8s cubic-bezier(.2,.8,.2,1);
+      cursor: pointer;
+    }
+
+    .card:hover { transform: rotateX(1deg) rotateY(-3deg) translateY(-5px); }
+    .card.open { transform: rotateX(2deg) rotateY(0deg); }
+
+    .cover, .inside {
+      position: absolute;
+      width: 50%;
+      height: 100%;
+      top: 0;
+      background: var(--cream);
+    }
+
+    .cover {
+      right: 0;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transform: rotateY(0deg);
+      transition: transform 1s cubic-bezier(.2,.8,.2,1);
+      z-index: 3;
+      border-radius: 0 22px 22px 0;
+      box-shadow: 14px 18px 35px rgba(69,53,74,.22);
+      overflow: hidden;
+    }
+
+    .card.open .cover { transform: rotateY(-168deg); }
+
+    .cover-front, .cover-back {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border: 10px solid #fff;
+    }
+
+    .cover-front {
+      display: grid;
+      place-content: center;
+      text-align: center;
+      background:
+        radial-gradient(circle at 20% 18%, #fff 0 3px, transparent 4px),
+        linear-gradient(145deg, #ff9aaf, #ffd0a8);
+      color: white;
+      border-radius: 0 22px 22px 0;
+    }
+
+    .cover-front:after {
+      content: "";
+      position: absolute;
+      inset: 18px;
+      border: 2px dashed rgba(255,255,255,.7);
+      border-radius: 14px;
+    }
+
+    .cover-front h2 {
+      position: relative;
+      z-index: 1;
+      margin: 0;
+      font-family: Georgia, serif;
+      font-size: 34px;
+      text-shadow: 0 4px 12px rgba(164,68,91,.25);
+    }
+
+    .cover-front p {
+      position: relative;
+      z-index: 1;
+      margin: 8px 0 0;
+      font-size: 13px;
+      letter-spacing: 4px;
+    }
+
+    .cover-back {
+      transform: rotateY(180deg);
+      background: #fffaf3;
+      border-radius: 22px 0 0 22px;
+    }
+
+    .inside {
+      left: 0;
+      border-radius: 22px 0 0 22px;
+      box-shadow: 0 18px 45px rgba(69,53,74,.2);
+      background:
+        linear-gradient(rgba(255,255,255,.2), rgba(255,255,255,.2)),
+        #fffaf3;
+      border: 10px solid #fff;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .inside-right {
+      position: absolute;
+      left: 50%;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      background: #fffaf3;
+      border: 10px solid #fff;
+      border-radius: 0 22px 22px 0;
+      z-index: 0;
+      box-shadow: 12px 18px 35px rgba(69,53,74,.18);
+    }
+
+    .card.open .inside-right { z-index: 2; }
+
+    .inside-content {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px 34px;
+    }
+
+    .recipient {
+      color: #ec6687;
+      font-size: 26px;
+      margin: 8px 0 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .wish {
+      max-width: 200px;
+      margin: 0;
+      line-height: 1.7;
+      color: #68556d;
+      font-size: 15px;
+    }
+
+    .sender {
+      align-self: flex-end;
+      margin-top: 20px;
+      color: #77627a;
+      font-size: 13px;
+    }
+
+    .cake {
+      position: relative;
+      width: 116px;
+      height: 84px;
+      margin-top: 4px;
+    }
+
+    .cake-top {
+      position: absolute;
+      width: 116px;
+      height: 28px;
+      top: 22px;
+      border-radius: 50%;
+      background: #ffb7c5;
+      border: 4px solid #fff;
+    }
+
+    .cake-body {
+      position: absolute;
+      width: 108px;
+      height: 48px;
+      left: 4px;
+      top: 34px;
+      background: repeating-linear-gradient(90deg, #ffc9d3 0 15px, #fff0e8 15px 30px);
+      border-radius: 0 0 12px 12px;
+      box-shadow: 0 10px 16px rgba(97,64,71,.13);
+    }
+
+    .candle {
+      position: absolute;
+      width: 7px;
+      height: 31px;
+      top: -7px;
+      left: 55px;
+      background: repeating-linear-gradient(0deg, #fff 0 5px, #78c8db 5px 10px);
+    }
+
+    .flame {
+      position: absolute;
+      width: 13px;
+      height: 18px;
+      left: -3px;
+      top: -18px;
+      border-radius: 50% 50% 50% 8px;
+      transform: rotate(45deg);
+      background: #ffd166;
+      box-shadow: 0 0 14px #ffb703;
+      animation: flicker .8s infinite alternate;
+    }
+
+    @keyframes flicker { to { transform: rotate(43deg) scale(.88); } }
+
+    .balloon {
+      position: absolute;
+      width: 46px;
+      height: 58px;
+      border-radius: 50% 50% 46% 46%;
+      z-index: 5;
+      box-shadow: inset -8px -8px 12px rgba(0,0,0,.08);
+      animation: float 3s ease-in-out infinite;
+    }
+
+    .balloon:after {
+      content: "";
+      position: absolute;
+      width: 1px;
+      height: 64px;
+      background: rgba(82,74,86,.35);
+      left: 23px;
+      top: 56px;
+      transform: rotate(5deg);
+      transform-origin: top;
+    }
+
+    .b1 { background: #78c8db; left: 2%; top: 8%; }
+    .b2 { background: #ffd166; right: 2%; top: 3%; animation-delay: -.8s; }
+    .b3 { background: #ff8fa3; right: 7%; bottom: 4%; animation-delay: -1.5s; }
+
+    @keyframes float { 50% { transform: translateY(-12px) rotate(3deg); } }
+
+    .confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .confetti i {
+      position: absolute;
+      top: -20px;
+      width: 8px;
+      height: 14px;
+      animation: fall var(--d) linear var(--delay) infinite;
+    }
+
+    @keyframes fall {
+      to { transform: translateY(105vh) rotate(720deg); }
+    }
+
+    @media (max-width: 820px) {
+      .page { grid-template-columns: 1fr; gap: 10px; padding: 24px 14px 40px; }
+      .controls { width: min(520px, 100%); justify-self: center; order: 2; }
+      .scene { height: 460px; order: 1; }
+      .card { width: min(500px, 94vw); height: 380px; }
+    }
+
+    @media (max-width: 520px) {
+      .scene { height: 390px; }
+      .card { height: 330px; }
+      .inside-content { padding: 20px 18px; }
+      .recipient { font-size: 21px; }
+      .wish { font-size: 13px; }
+      .cake { transform: scale(.85); }
+      .cover-front h2 { font-size: 27px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+
+  <main class="page">
+    <section class="controls" aria-label="卡片設定">
+      <h1>生日卡片製作</h1>
+      <p class="subtitle">填寫名字，送出最有心的祝福。</p>
+
+      <label for="sender">祝福人的名字</label>
+      <input id="sender" value="小明" maxlength="18" autocomplete="off">
+
+      <label for="recipient">要祝福的人</label>
+      <input id="recipientInput" value="親愛的朋友" maxlength="18" autocomplete="off">
+
+      <button class="open-btn" id="openBtn" type="button">打開生日卡片</button>
+      <p class="hint">也可以直接點擊卡片開關</p>
+    </section>
+
+    <section class="scene" aria-label="3D 生日卡片">
+      <div class="balloon b1"></div>
+      <div class="balloon b2"></div>
+      <div class="balloon b3"></div>
+
+      <div class="card" id="card" role="button" tabindex="0" aria-label="開關生日卡片">
+        <div class="inside">
+          <div class="inside-content">
+            <div class="cake" aria-hidden="true">
+              <div class="candle"><div class="flame"></div></div>
+              <div class="cake-top"></div>
+              <div class="cake-body"></div>
+            </div>
+            <h2 class="recipient" id="recipientText">親愛的朋友</h2>
+            <p class="wish">願你的每一天都閃閃發光，<br>幸福與健康常伴左右！</p>
+            <p class="sender">祝福你的人：<strong id="senderText">小明</strong></p>
+          </div>
+        </div>
+        <div class="inside-right" aria-hidden="true"></div>
+        <div class="cover">
+          <div class="cover-front">
+            <h2>Happy<br>Birthday</h2>
+            <p>生日快樂</p>
+          </div>
+          <div class="cover-back"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const card = document.getElementById("card");
+    const openBtn = document.getElementById("openBtn");
+    const sender = document.getElementById("sender");
+    const recipientInput = document.getElementById("recipientInput");
+    const senderText = document.getElementById("senderText");
+    const recipientText = document.getElementById("recipientText");
+
+    function toggleCard(forceOpen) {
+      const shouldOpen = typeof forceOpen === "boolean"
+        ? forceOpen
+        : !card.classList.contains("open");
+      card.classList.toggle("open", shouldOpen);
+      openBtn.textContent = shouldOpen ? "關上生日卡片" : "打開生日卡片";
+    }
+
+    function updateNames() {
+      senderText.textContent = sender.value.trim() || "祝福人";
+      recipientText.textContent = recipientInput.value.trim() || "親愛的壽星";
+    }
+
+    sender.addEventListener("input", updateNames);
+    recipientInput.addEventListener("input", updateNames);
+    openBtn.addEventListener("click", () => toggleCard());
+    card.addEventListener("click", () => toggleCard());
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleCard();
+      }
+    });
+
+    const confetti = document.getElementById("confetti");
+    const colors = ["#ff6f91", "#ffd166", "#78c8db", "#95d5b2", "#cdb4db"];
+    for (let i = 0; i < 28; i++) {
+      const piece = document.createElement("i");
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = colors[i % colors.length];
+      piece.style.setProperty("--d", `${5 + Math.random() * 6}s`);
+      piece.style.setProperty("--delay", `${-Math.random() * 10}s`);
+      piece.style.transform = `rotate(${Math.random() * 180}deg)`;
+      confetti.appendChild(piece);
+    }
+  </script>
+</body>
+</html>
