@@ -317,6 +317,26 @@
       padding: 28px 34px;
     }
 
+    .inside-wish-page {
+      display: none;
+    }
+
+    .card.open .inside-name-page { display: none; }
+    .card.open .inside-wish-page { display: flex; }
+
+    .name-page {
+      gap: 16px;
+    }
+
+    .name-page .recipient {
+      margin: 0;
+    }
+
+    .name-page .sender-name {
+      color: #77627a;
+      font-size: 16px;
+    }
+
     .recipient {
       color: #ec6687;
       font-size: 26px;
@@ -483,6 +503,13 @@
           <option value="formal">正式祝福</option>
         </select>
 
+        <label for="contentType">祝詞類型</label>
+        <select id="contentType">
+          <option value="normal">一般祝詞</option>
+          <option value="human">更人性化／個人化</option>
+          <option value="acrostic">藏頭詩祝詞</option>
+        </select>
+
         <label for="wishInput">祝福內容（可自行修改）</label>
         <textarea id="wishInput">願你的每一天都閃閃發光，
 幸福與健康常伴左右！</textarea>
@@ -494,7 +521,7 @@
       </section>
 
       <button class="open-btn" id="openBtn" type="button">打開生日卡片</button>
-      <button class="open-btn download-btn" id="downloadBtn" type="button">下載生日卡片檔案</button>
+      <button class="open-btn download-btn" id="downloadBtn" type="button">下載生日卡片圖片</button>
       <p class="hint">也可以直接點擊卡片開關</p>
       <p class="status" id="status" role="status"></p>
     </section>
@@ -506,11 +533,12 @@
 
       <div class="card" id="card" role="button" tabindex="0" aria-label="開關生日卡片">
         <div class="inside">
-          <div class="inside-content">
-            <p class="page-label">第一頁</p>
-            <p class="from-to">祝賀人：<strong id="senderText">小明</strong></p>
+          <div class="inside-content name-page inside-name-page">
+            <strong class="sender-name" id="senderText">小明</strong>
             <h2 class="recipient" id="recipientText">親愛的朋友</h2>
-            <p class="from-to">被祝賀人</p>
+          </div>
+          <div class="inside-content inside-wish-page">
+            <p class="page-label">生日祝福</p>
             <p class="wish" id="wishTextLeft">願你的每一天都閃閃發光，
 幸福與健康常伴左右！</p>
           </div>
@@ -551,6 +579,7 @@
     const wishTextLeft = document.getElementById("wishTextLeft");
     const wishTextRight = document.getElementById("wishTextRight");
     const tone = document.getElementById("tone");
+    const contentType = document.getElementById("contentType");
     const status = document.getElementById("status");
 
     function toggleCard(forceOpen) {
@@ -596,26 +625,50 @@
       ]
     };
 
-    sender.addEventListener("input", updateNames);
-    recipientInput.addEventListener("input", updateNames);
-    wishInput.addEventListener("input", () => {
-      const formattedWish = wishInput.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      wishTextLeft.innerHTML = formattedWish.replace(/\n/g, "<br>");
-      wishTextRight.innerHTML = formattedWish.replace(/\n/g, "<br>");
-    });
-    document.getElementById("generateBtn").addEventListener("click", () => {
-      const templates = wishTemplates[tone.value];
-      const content = templates[Math.floor(Math.random() * templates.length)].replace(/<br>/g, "\n");
-      wishInput.value = content;
+    function generateAcrostic(recipient) {
+      const chars = Array.from(recipient.replace(/\s/g, "").slice(0, 4));
+      if (!chars.length) chars.push("壽");
+      const endings = ["願你被世界溫柔以待", "生涯一路都很閃亮", "快樂常伴不缺席", "樂在每個平凡時刻"];
+      return chars.map((char, index) => `${char}${endings[index] || "願好事如約而至"}`).join("\n");
+    }
+
+    function generateHumanWish(recipient, senderName) {
+      const name = recipient || "你";
+      const from = senderName ? `——${senderName}` : "";
+      return `${name}，生日快樂。\n謝謝你一直用自己的方式帶來溫暖，也希望新的一歲，你可以更自在地做自己，累了有人陪，難過時有人懂，想做的事也慢慢有機會實現。願你接下來的日子，健康、平安，偶爾任性一點，也常常被好運找到。${from}`;
+    }
+
+    function syncWish(content) {
       const formattedWish = content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       wishTextLeft.innerHTML = formattedWish.replace(/\n/g, "<br>");
       wishTextRight.innerHTML = formattedWish.replace(/\n/g, "<br>");
+    }
+
+    sender.addEventListener("input", updateNames);
+    recipientInput.addEventListener("input", updateNames);
+    wishInput.addEventListener("input", () => {
+      syncWish(wishInput.value);
+    });
+    document.getElementById("generateBtn").addEventListener("click", () => {
+      let content;
+      const recipient = recipientInput.value.trim() || "親愛的朋友";
+      const senderName = sender.value.trim() || "";
+      if (contentType.value === "acrostic") {
+        content = generateAcrostic(recipient);
+      } else if (contentType.value === "human") {
+        content = generateHumanWish(recipient, senderName);
+      } else {
+        const templates = wishTemplates[tone.value];
+        content = templates[Math.floor(Math.random() * templates.length)].replace(/<br>/g, "\n");
+      }
+      wishInput.value = content;
+      syncWish(content);
       showStatus("已產生祝福語，你也可以再修改。");
     });
     document.getElementById("copyPromptBtn").addEventListener("click", async () => {
       const recipient = recipientInput.value.trim() || "壽星";
       const senderName = sender.value.trim() || "祝福人";
-      const prompt = `請為「${recipient}」產生一段生日卡片祝福語。語氣：${tone.options[tone.selectedIndex].text}。祝福人是「${senderName}」。請提供 3 個版本，每個約 30–60 字，溫暖自然，適合放進生日卡片，不要過度誇張，並可加入健康、夢想、幸福或感謝等元素。`;
+      const prompt = `請為「${recipient}」產生生日卡片祝福內容。語氣：${tone.options[tone.selectedIndex].text}；類型：${contentType.options[contentType.selectedIndex].text}；祝福人是「${senderName}」。若為藏頭詩，請以壽星名稱的每個字依序作為每行第一個字；若為人性化祝詞，請加入具體、自然的生活感與真誠感謝，不要空泛或過度誇張。請提供 3 個版本，每個約 30–60 字。`;
       try {
         await navigator.clipboard.writeText(prompt);
         showStatus("AI 提示詞已複製。");
@@ -629,28 +682,76 @@
         showStatus("AI 提示詞已複製。");
       }
     });
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+      const paragraphs = text.split("\n");
+      let currentY = y;
+      paragraphs.forEach((paragraph) => {
+        const chars = Array.from(paragraph);
+        let line = "";
+        chars.forEach((char) => {
+          const test = line + char;
+          if (ctx.measureText(test).width > maxWidth && line) {
+            ctx.fillText(line, x, currentY);
+            line = char;
+            currentY += lineHeight;
+          } else {
+            line = test;
+          }
+        });
+        if (line) {
+          ctx.fillText(line, x, currentY);
+          currentY += lineHeight;
+        }
+      });
+    }
+
     document.getElementById("downloadBtn").addEventListener("click", () => {
-      const snapshot = document.documentElement.cloneNode(true);
-      const clonedControls = snapshot.querySelector(".controls");
-      clonedControls.style.display = "none";
-      snapshot.querySelector(".page").style.gridTemplateColumns = "1fr";
-      snapshot.querySelector("#recipientText").textContent = recipientText.textContent;
-      snapshot.querySelector("#senderText").textContent = senderText.textContent;
-      snapshot.querySelector("#senderTextRight").textContent = senderTextRight.textContent;
-      snapshot.querySelector("#wishTextLeft").innerHTML = wishTextLeft.innerHTML;
-      snapshot.querySelector("#wishTextRight").innerHTML = wishTextRight.innerHTML;
-      snapshot.querySelector("#recipientInput").setAttribute("value", recipientInput.value);
-      snapshot.querySelector("#sender").setAttribute("value", sender.value);
-      const blob = new Blob(["<!doctype html>\n", snapshot.outerHTML], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "生日卡片.html";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      showStatus("生日卡片檔案已下載。");
+      const canvas = document.createElement("canvas");
+      canvas.width = 1400;
+      canvas.height = 900;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#fff8ed";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#f5dce5";
+      ctx.fillRect(700, 0, 4, 900);
+
+      ctx.fillStyle = "#46364d";
+      ctx.textAlign = "center";
+      ctx.font = "bold 42px Microsoft JhengHei, sans-serif";
+      ctx.fillText(senderText.textContent || "祝福人", 350, 390);
+      ctx.font = "bold 54px Microsoft JhengHei, sans-serif";
+      ctx.fillStyle = "#ec6687";
+      ctx.fillText(recipientText.textContent || "親愛的朋友", 350, 470);
+
+      ctx.fillStyle = "#68556d";
+      ctx.font = "28px Microsoft JhengHei, sans-serif";
+      ctx.textAlign = "left";
+      drawWrappedText(ctx, wishInput.value || "生日快樂！", 100, 590, 500, 48);
+
+      ctx.fillStyle = "#46364d";
+      ctx.font = "italic bold 62px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Happy", 1050, 330);
+      ctx.fillText("Birthday", 1050, 410);
+
+      ctx.fillStyle = "#68556d";
+      ctx.font = "28px Microsoft JhengHei, sans-serif";
+      ctx.textAlign = "left";
+      drawWrappedText(ctx, wishInput.value || "生日快樂！", 790, 570, 500, 48);
+
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "生日卡片.png";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showStatus("生日卡片圖片已下載。");
+      }, "image/png");
     });
     openBtn.addEventListener("click", () => toggleCard());
     card.addEventListener("click", () => toggleCard());
